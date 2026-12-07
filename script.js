@@ -462,7 +462,6 @@ function renderSummary(payload, submitResult = {}) {
   addSummaryRow(list, "課後照顧班日數", payload.careDays.join("、"));
   addSummaryRow(list, "延長照顧", payload.extended);
   addSummaryRow(list, "延長照顧日數", payload.extendedDays.join("、"));
-  addSummaryRow(list, "午餐", payload.lunch);
   addSummaryRow(list, "補助", payload.subsidy);
   addSummaryRow(list, "補助身分", payload.subsidyTypes.join("、"));
   addSummaryRow(list, "備註", payload.notes);
@@ -518,7 +517,6 @@ function collectPayload() {
     careDays: key ? checkedValues(`careDays_${key}`) : [],
     extended: checkedValue("extended"),
     extendedDays: checkedValues("extendedDays"),
-    lunch: checkedValue("lunch"),
     subsidy: checkedValue("subsidy"),
     subsidyTypes: checkedValues("subsidyTypes"),
     notes: fieldValue("notes")
