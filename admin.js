@@ -13,6 +13,7 @@ import {
   uploadBrochure,
   watchAdminAuth
 } from "./firebase-service.js";
+import { setBrochureLink } from "./brochure.js";
 
 const adminLogin = document.querySelector("#adminLogin");
 const adminApp = document.querySelector("#adminApp");
@@ -353,12 +354,12 @@ function exportCsv() {
 
 function updateBrochureLink(settings) {
   if (!settings.brochurePath) {
-    currentBrochureLink.removeAttribute("href");
+    setBrochureLink(currentBrochureLink, "");
     currentBrochureLink.textContent = "尚未設定";
     return;
   }
 
-  currentBrochureLink.href = settings.brochurePath;
+  setBrochureLink(currentBrochureLink, settings.brochurePath);
   currentBrochureLink.textContent = settings.brochureName || "開啟目前簡章";
 }
 

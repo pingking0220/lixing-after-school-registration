@@ -3,6 +3,7 @@ import {
   findRegistrationStatus,
   loadSettings as loadRemoteSettings
 } from "./firebase-service.js";
+import { setBrochureLink } from "./brochure.js";
 
 const form = document.querySelector("#registrationForm");
 const pageTitle = document.querySelector("#page-title");
@@ -218,14 +219,14 @@ function updateBrochure(settings) {
   brochureName.textContent = name;
 
   if (!path) {
-    brochureLink.removeAttribute("href");
+    setBrochureLink(brochureLink, "");
     brochureNote.textContent = "後台尚未設定簡章，請先通知學校承辦人員。";
     confirmRules.disabled = true;
     confirmRules.checked = false;
     return;
   }
 
-  brochureLink.href = path;
+  setBrochureLink(brochureLink, path);
   brochureNote.textContent = "請點選「另開簡章」閱讀後，再回到本頁勾選確認。";
   confirmRules.disabled = true;
   confirmRules.checked = false;
