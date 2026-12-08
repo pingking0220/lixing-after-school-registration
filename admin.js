@@ -13,7 +13,7 @@ import {
   uploadBrochure,
   watchAdminAuth
 } from "./firebase-service.js";
-import { setBrochureLink } from "./brochure.js";
+import { setBrochureLink } from "./brochure.js?v=20261208-3";
 
 const adminLogin = document.querySelector("#adminLogin");
 const adminApp = document.querySelector("#adminApp");
@@ -352,15 +352,11 @@ function exportCsv() {
   URL.revokeObjectURL(url);
 }
 
-function updateBrochureLink(settings) {
-  if (!settings.brochurePath) {
-    setBrochureLink(currentBrochureLink, "");
-    currentBrochureLink.textContent = "尚未設定";
-    return;
-  }
-
-  setBrochureLink(currentBrochureLink, settings.brochurePath);
-  currentBrochureLink.textContent = settings.brochureName || "開啟目前簡章";
+async function updateBrochureLink(settings) {
+  await setBrochureLink(currentBrochureLink, settings.brochurePath, settings.brochureName);
+  currentBrochureLink.textContent = currentBrochureLink.hasAttribute("href")
+    ? settings.brochureName || "開啟目前簡章"
+    : "簡章無法開啟";
 }
 
 async function loadAdmin() {
@@ -374,7 +370,7 @@ async function loadAdmin() {
   settingsForm.querySelector('[name="registrationTerm"]').value = settings.registrationTerm;
   settingsForm.querySelector('[name="registrationOpenAt"]').value = dateInputValue(settings.registrationOpenAt);
   settingsForm.querySelector('[name="registrationCloseAt"]').value = dateInputValue(settings.registrationCloseAt);
-  updateBrochureLink(settings);
+  await updateBrochureLink(settings);
   renderAdminAccounts();
   renderStats();
   renderRows();
@@ -470,7 +466,7 @@ brochureForm.addEventListener("submit", async (event) => {
   try {
     const file = brochureForm.querySelector('[name="brochure"]').files[0];
     const result = await uploadBrochure(file);
-    updateBrochureLink(result);
+    await updateBrochureLink(result);
     brochureForm.reset();
     brochureMessage.textContent = "招生簡章已更新。";
   } catch (error) {

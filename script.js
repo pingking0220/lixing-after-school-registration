@@ -3,7 +3,7 @@ import {
   findRegistrationStatus,
   loadSettings as loadRemoteSettings
 } from "./firebase-service.js";
-import { setBrochureLink } from "./brochure.js";
+import { setBrochureLink } from "./brochure.js?v=20261208-3";
 
 const form = document.querySelector("#registrationForm");
 const pageTitle = document.querySelector("#page-title");
@@ -17,6 +17,8 @@ const gradeResult = document.querySelector("#gradeResult");
 const brochureLink = document.querySelector("#brochureLink");
 const brochureName = document.querySelector("#brochureName");
 const brochureNote = document.querySelector("#brochureNote");
+const brochureDownload = document.querySelector("#brochureDownload");
+const brochureDownloadRow = document.querySelector("#brochureDownloadRow");
 const confirmRules = document.querySelector('[name="confirmRules"]');
 const classHint = document.querySelector("#classHint");
 const registrationStatus = document.querySelector("#registrationStatus");
@@ -213,23 +215,31 @@ function hideSuccessMessage() {
   successDialog.hidden = true;
 }
 
-function updateBrochure(settings) {
+async function updateBrochure(settings) {
   const path = settings.brochurePath || "";
   const name = settings.brochureName || "尚未設定簡章";
   brochureName.textContent = name;
 
-  if (!path) {
-    setBrochureLink(brochureLink, "");
-    brochureNote.textContent = "後台尚未設定簡章，請先通知學校承辦人員。";
-    confirmRules.disabled = true;
-    confirmRules.checked = false;
+  confirmRules.disabled = true;
+  confirmRules.checked = false;
+  await setBrochureLink(brochureLink, path, name);
+  if (!brochureLink.hasAttribute("href")) {
+    brochureLink.setAttribute("aria-disabled", "true");
+    brochureNote.textContent = "招生簡章目前無法開啟，請聯絡學校承辦人員。";
     return;
   }
 
-  setBrochureLink(brochureLink, path);
-  brochureNote.textContent = "請點選「另開簡章」閱讀後，再回到本頁勾選確認。";
-  confirmRules.disabled = true;
-  confirmRules.checked = false;
+  const downloadsPdf = brochureLink.hasAttribute("download");
+  brochureLink.removeAttribute("aria-disabled");
+  brochureLink.textContent = downloadsPdf ? "下載簡章" : "另開簡章";
+  brochureNote.textContent = "請閱讀招生簡章，再回到本頁勾選確認。";
+
+  const sameOrigin = new URL(brochureLink.href).origin === window.location.origin;
+  if (!downloadsPdf && sameOrigin) {
+    brochureDownload.href = brochureLink.href;
+    brochureDownload.download = name;
+    brochureDownloadRow.hidden = false;
+  }
 }
 
 function normalizeDate(value) {
@@ -385,7 +395,7 @@ function validateGroupedChoices() {
   }
 
   if (confirmRules.disabled || !confirmRules.checked) {
-    messages.push("請先另開並閱讀招生簡章，再勾選家長確認。");
+    messages.push("請先閱讀招生簡章，再勾選家長確認。");
   }
 
   if (!fieldValue("currentGrade")) {
@@ -639,19 +649,21 @@ async function loadSettings() {
     brochureNote.textContent = error.message;
   } finally {
     pageTitle.textContent = String(appSettings.pageTitle || "").trim() || defaultPageTitle;
-    updateBrochure(appSettings);
+    await updateBrochure(appSettings);
     updateRegistrationAvailability();
     updateGradePanel();
     updateConditionalGroups();
   }
 }
 
-brochureLink.addEventListener("click", () => {
-  if (!brochureLink.getAttribute("href")) return;
+function allowBrochureConfirmation(event) {
+  if (!event.currentTarget.hasAttribute("href")) return;
   if (!registrationAvailability.isOpen) return;
   confirmRules.disabled = isFormLocked;
-  brochureNote.textContent = "已開啟招生簡章。閱讀完畢後，請回到本頁勾選確認。";
-});
+}
+
+brochureLink.addEventListener("click", allowBrochureConfirmation);
+brochureDownload.addEventListener("click", allowBrochureConfirmation);
 
 loadSettings();
 window.setInterval(updateRegistrationAvailability, 60000);
