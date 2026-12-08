@@ -22,6 +22,13 @@ const loginMessage = document.querySelector("#loginMessage");
 const logoutButton = document.querySelector("#logoutButton");
 const rowsBody = document.querySelector("#registrationRows");
 const searchBox = document.querySelector("#searchBox");
+const yearFilter = document.querySelector("#yearFilter");
+const semesterFilter = document.querySelector("#semesterFilter");
+const rosterTitle = document.querySelector("#rosterTitle");
+const backToGradesButton = document.querySelector("#backToGradesButton");
+const exportGradeCsvButton = document.querySelector("#exportGradeCsvButton");
+const gradeOverview = document.querySelector("#gradeOverview");
+const gradeDetailView = document.querySelector("#gradeDetailView");
 const settingsForm = document.querySelector("#settingsForm");
 const settingsMessage = document.querySelector("#settingsMessage");
 const brochureForm = document.querySelector("#brochureForm");
@@ -40,6 +47,19 @@ const editMessage = document.querySelector("#editMessage");
 let registrations = [];
 const pageSize = 20;
 let currentPage = 1;
+let selectedGrade = null;
+let selectedYear = "";
+let selectedSemester = "";
+let hasInitializedTermFilter = false;
+const gradeOrder = ["一年級", "二年級", "三年級", "四年級", "五年級", "六年級"];
+const gradeBandMap = {
+  一年級: "低年級",
+  二年級: "低年級",
+  三年級: "中年級",
+  四年級: "中年級",
+  五年級: "高年級",
+  六年級: "高年級"
+};
 const pageInfo = document.querySelector("#pageInfo");
 const prevPage = document.querySelector("#prevPage");
 const nextPage = document.querySelector("#nextPage");
@@ -85,9 +105,101 @@ function matchRow(item, keyword) {
     item.parentName,
     item.parentPhone,
     item.email,
+    item.registrationTerm,
+    item.enrollmentGrade,
     item.enrollmentBand
   ].join(" ").toLowerCase();
   return haystack.includes(keyword.toLowerCase());
+}
+
+function gradeOfItem(item) {
+  const grade = String(item.enrollmentGrade || item.currentGrade || "").trim();
+  return grade || "未分類";
+}
+
+function parseTermParts(term) {
+  const text = normalizeYear(String(term || "")).replace(/\s+/g, "");
+  const yearMatch = text.match(/(\d{2,4})(?=學年|-)/) || text.match(/^(\d{2,4})/);
+  const schoolYear = yearMatch ? yearMatch[1] : "";
+
+  let semester = "";
+  if (/上學期|第[1一]學期|-1$/.test(text)) {
+    semester = "上學期";
+  } else if (/下學期|第[2二]學期|-2$/.test(text)) {
+    semester = "下學期";
+  }
+
+  return {
+    schoolYear: schoolYear || "未分類",
+    semester: semester || "未分類"
+  };
+}
+
+function termFilteredRegistrations() {
+  return registrations.filter((item) => {
+    const parts = parseTermParts(item.registrationTerm);
+    if (selectedYear && parts.schoolYear !== selectedYear) return false;
+    if (selectedSemester && parts.semester !== selectedSemester) return false;
+    return true;
+  });
+}
+
+function currentTermLabel() {
+  const yearPart = selectedYear ? (selectedYear === "未分類" ? "未分類學年" : `${selectedYear}學年`) : "";
+  const semPart = selectedSemester ? (selectedSemester === "未分類" ? "未分類學期" : selectedSemester) : "";
+  return `${yearPart}${semPart}`;
+}
+
+function populateTermFilters(settings) {
+  const years = new Set();
+  const semesters = new Set(["上學期", "下學期"]);
+
+  if (settings?.schoolYear) years.add(normalizeYear(String(settings.schoolYear)));
+  if (settings?.semester) semesters.add(settings.semester);
+
+  let hasUnknownYear = false;
+  let hasUnknownSemester = false;
+
+  registrations.forEach((item) => {
+    const parts = parseTermParts(item.registrationTerm);
+    if (parts.schoolYear === "未分類") {
+      hasUnknownYear = true;
+    } else {
+      years.add(parts.schoolYear);
+    }
+    if (parts.semester === "未分類") {
+      hasUnknownSemester = true;
+    } else {
+      semesters.add(parts.semester);
+    }
+  });
+
+  const sortedYears = [...years].sort((a, b) => Number(b) - Number(a) || b.localeCompare(a));
+  if (hasUnknownYear) sortedYears.push("未分類");
+
+  const semesterList = ["上學期", "下學期", ...[...semesters].filter((s) => s !== "上學期" && s !== "下學期")];
+  if (hasUnknownSemester) semesterList.push("未分類");
+
+  if (!hasInitializedTermFilter) {
+    selectedYear = settings?.schoolYear ? normalizeYear(String(settings.schoolYear)) : "";
+    selectedSemester = settings?.semester || "";
+    hasInitializedTermFilter = true;
+  }
+
+  if (selectedYear && !sortedYears.includes(selectedYear)) selectedYear = "";
+  if (selectedSemester && !semesterList.includes(selectedSemester)) selectedSemester = "";
+
+  yearFilter.replaceChildren(
+    new Option("全部學年", ""),
+    ...sortedYears.map((year) => new Option(year === "未分類" ? "未分類" : `${year} 學年`, year))
+  );
+  yearFilter.value = selectedYear;
+
+  semesterFilter.replaceChildren(
+    new Option("全部學期", ""),
+    ...semesterList.map((sem) => new Option(sem, sem))
+  );
+  semesterFilter.value = selectedSemester;
 }
 
 function appendCell(row, text) {
@@ -184,9 +296,68 @@ function appendActions(row, item) {
   row.append(cell);
 }
 
+function renderGradeOverview() {
+  const keyword = searchBox.value.trim();
+  const termItems = termFilteredRegistrations();
+  const grouped = new Map(gradeOrder.map((grade) => [grade, []]));
+
+  termItems.forEach((item) => {
+    const grade = gradeOfItem(item);
+    if (!grouped.has(grade)) grouped.set(grade, []);
+    grouped.get(grade).push(item);
+  });
+
+  const cards = [...grouped.entries()].map(([grade, items]) => {
+    const matched = keyword ? items.filter((item) => matchRow(item, keyword)) : items;
+    const careCount = matched.filter((item) => item.care === "是").length;
+    const extendedCount = matched.filter((item) => item.extended === "是").length;
+    const band = gradeBandMap[grade] || "其他";
+
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `grade-card${matched.length === 0 ? " is-empty" : ""}`;
+    card.addEventListener("click", () => {
+      selectedGrade = grade;
+      currentPage = 1;
+      renderRoster();
+    });
+
+    const head = document.createElement("div");
+    head.className = "grade-card-head";
+
+    const title = document.createElement("span");
+    title.className = "grade-card-title";
+    title.textContent = grade;
+
+    const bandBadge = document.createElement("span");
+    bandBadge.className = "grade-card-band";
+    bandBadge.textContent = band;
+    head.append(title, bandBadge);
+
+    const count = document.createElement("div");
+    count.className = "grade-card-count";
+    count.textContent = keyword ? `符合 ${matched.length} / 共 ${items.length} 人` : `${items.length} 人`;
+
+    const meta = document.createElement("div");
+    meta.className = "grade-card-meta";
+    meta.textContent = `課後照顧 ${careCount} 人・延長照顧 ${extendedCount} 人`;
+
+    const hint = document.createElement("div");
+    hint.className = "grade-card-hint";
+    hint.textContent = matched.length ? "點此查看名冊 →" : "目前無符合資料";
+
+    card.append(head, count, meta, hint);
+    return card;
+  });
+
+  gradeOverview.replaceChildren(...cards);
+}
+
 function renderRows() {
   const keyword = searchBox.value.trim();
-  const filtered = registrations.filter((item) => matchRow(item, keyword));
+  const filtered = termFilteredRegistrations().filter(
+    (item) => (!selectedGrade || gradeOfItem(item) === selectedGrade) && matchRow(item, keyword)
+  );
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   currentPage = Math.min(currentPage, totalPages);
   pageInfo.textContent = `共 ${filtered.length} 筆，第 ${currentPage} / ${totalPages} 頁`;
@@ -204,7 +375,7 @@ function renderRows() {
       appendCell(row, item.submitted_at);
       appendCell(row, `${item.studentName || ""}\n${item.gender || ""}`);
       appendCell(row, item.className);
-      appendCell(row, `${item.enrollmentGrade || ""}\n${item.enrollmentBand || ""}`);
+      appendCell(row, [item.registrationTerm, item.enrollmentGrade, item.enrollmentBand].filter(Boolean).join("\n"));
       appendCell(row, `${item.care || ""}\n${Array.isArray(item.careDays) ? item.careDays.join("、") : item.careDays || ""}`);
       appendCell(row, `${item.extended || ""}\n${Array.isArray(item.extendedDays) ? item.extendedDays.join("、") : item.extendedDays || ""}`);
       appendCell(row, item.lunch);
@@ -216,8 +387,25 @@ function renderRows() {
   );
 }
 
+function renderRoster() {
+  const inGradeDetail = Boolean(selectedGrade);
+  const termPrefix = currentTermLabel();
+  gradeOverview.hidden = inGradeDetail;
+  gradeDetailView.hidden = !inGradeDetail;
+  backToGradesButton.hidden = !inGradeDetail;
+  exportGradeCsvButton.hidden = !inGradeDetail;
+
+  if (inGradeDetail) {
+    rosterTitle.textContent = `${termPrefix ? `${termPrefix} ` : ""}${selectedGrade} 報名名冊`;
+    renderRows();
+  } else {
+    rosterTitle.textContent = termPrefix ? `${termPrefix} 報名名冊（依年級）` : "報名名冊（依年級）";
+    renderGradeOverview();
+  }
+}
+
 function renderStats() {
-  const stats = buildStats(registrations);
+  const stats = buildStats(termFilteredRegistrations());
   document.querySelector("#totalCount").textContent = stats.total;
   document.querySelector("#extendedCount").textContent = stats.extended;
   document.querySelector("#bandSummary").textContent = summarize(stats.byBand, "enrollmentBand");
@@ -298,7 +486,7 @@ function dateFromInput(value) {
   return date;
 }
 
-function exportCsv() {
+function exportCsv(items = registrations, filename = "課後照顧班報名資料.csv") {
   const headers = [
     "送出時間",
     "學生姓名",
@@ -320,7 +508,7 @@ function exportCsv() {
     "補助身分",
     "備註"
   ];
-  const rows = registrations.map((item) => [
+  const rows = items.map((item) => [
     item.submitted_at,
     item.studentName,
     item.gender,
@@ -347,7 +535,7 @@ function exportCsv() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "課後照顧班報名資料.csv";
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -371,14 +559,39 @@ async function loadAdmin() {
   settingsForm.querySelector('[name="registrationOpenAt"]').value = dateInputValue(settings.registrationOpenAt);
   settingsForm.querySelector('[name="registrationCloseAt"]').value = dateInputValue(settings.registrationCloseAt);
   await updateBrochureLink(settings);
+  populateTermFilters(settings);
   renderAdminAccounts();
   renderStats();
-  renderRows();
+  renderRoster();
 }
 
 searchBox.addEventListener("input", () => {
   currentPage = 1;
-  renderRows();
+  renderRoster();
+});
+yearFilter.addEventListener("change", () => {
+  selectedYear = yearFilter.value;
+  currentPage = 1;
+  renderStats();
+  renderRoster();
+});
+semesterFilter.addEventListener("change", () => {
+  selectedSemester = semesterFilter.value;
+  currentPage = 1;
+  renderStats();
+  renderRoster();
+});
+backToGradesButton.addEventListener("click", () => {
+  selectedGrade = null;
+  currentPage = 1;
+  renderRoster();
+});
+exportGradeCsvButton.addEventListener("click", () => {
+  if (!selectedGrade) return;
+  const termPrefix = currentTermLabel();
+  const gradeItems = termFilteredRegistrations().filter((item) => gradeOfItem(item) === selectedGrade);
+  const suffix = [termPrefix, selectedGrade].filter(Boolean).join("-");
+  exportCsv(gradeItems, `課後照顧班報名資料-${suffix}.csv`);
 });
 prevPage.addEventListener("click", () => {
   if (currentPage > 1) {
@@ -390,7 +603,11 @@ nextPage.addEventListener("click", () => {
   currentPage += 1;
   renderRows();
 });
-exportCsvButton.addEventListener("click", exportCsv);
+exportCsvButton.addEventListener("click", () => {
+  const termPrefix = currentTermLabel();
+  const filename = termPrefix ? `課後照顧班報名資料-${termPrefix}.csv` : "課後照顧班報名資料.csv";
+  exportCsv(termFilteredRegistrations(), filename);
+});
 closeEditButton.addEventListener("click", closeEditDialog);
 cancelEditButton.addEventListener("click", closeEditDialog);
 
@@ -510,6 +727,10 @@ try {
   watchAdminAuth((user) => {
     if (!user) {
       hasLoadedAdmin = false;
+      selectedGrade = null;
+      selectedYear = "";
+      selectedSemester = "";
+      hasInitializedTermFilter = false;
       showLogin();
       return;
     }
@@ -518,7 +739,9 @@ try {
     if (!hasLoadedAdmin) {
       hasLoadedAdmin = true;
       loadAdmin().catch((error) => {
-        rowsBody.innerHTML = `<tr><td colspan="10">後台資料載入失敗：${friendlyError(error)}</td></tr>`;
+        const message = `後台資料載入失敗：${friendlyError(error)}`;
+        gradeOverview.innerHTML = `<p class="grade-overview-empty">${message}</p>`;
+        rowsBody.innerHTML = `<tr><td colspan="10">${message}</td></tr>`;
       });
     }
   });

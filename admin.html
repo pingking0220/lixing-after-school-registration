@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>課後照顧班報名後台</title>
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="admin.css?v=20261208-5">
   </head>
   <body>
     <main class="admin-login-shell" id="adminLogin">
@@ -146,30 +146,57 @@
 
       <section class="admin-table-panel">
         <div class="table-toolbar">
-          <h2>報名名冊</h2>
-          <input id="searchBox" type="search" placeholder="搜尋學生、班級、家長、電話或 Email">
-        </div>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>送出時間</th><th>學生</th><th>班級</th><th>報名年段</th>
-                <th>課後照顧</th><th>延長照顧</th><th>午餐</th><th>補助</th>
-                <th>家長聯絡</th><th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="registrationRows">
-              <tr><td colspan="10">載入中</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <nav class="pagination" aria-label="名冊分頁">
-          <span id="pageInfo" aria-live="polite"></span>
-          <div>
-            <button class="ghost-link" id="prevPage" type="button">上一頁</button>
-            <button class="ghost-link" id="nextPage" type="button">下一頁</button>
+          <div class="table-toolbar-title">
+            <button class="ghost-link small-action" id="backToGradesButton" type="button" hidden>← 返回年級總覽</button>
+            <h2 id="rosterTitle">報名名冊（依年級）</h2>
           </div>
-        </nav>
+          <div class="table-toolbar-controls">
+            <label class="toolbar-filter">
+              <span>學年度</span>
+              <select id="yearFilter" aria-label="篩選學年度">
+                <option value="">全部學年</option>
+              </select>
+            </label>
+            <label class="toolbar-filter">
+              <span>學期</span>
+              <select id="semesterFilter" aria-label="篩選學期">
+                <option value="">全部學期</option>
+                <option value="上學期">上學期</option>
+                <option value="下學期">下學期</option>
+              </select>
+            </label>
+            <button class="ghost-link small-action" id="exportGradeCsvButton" type="button" hidden>匯出本年級 CSV</button>
+            <input id="searchBox" type="search" placeholder="搜尋學生、班級、家長、電話或 Email">
+          </div>
+        </div>
+
+        <div id="gradeOverview" class="grade-overview" aria-label="各年級報名總覽">
+          <p class="grade-overview-empty">載入中</p>
+        </div>
+
+        <div id="gradeDetailView" hidden>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>送出時間</th><th>學生</th><th>班級</th><th>報名年段</th>
+                  <th>課後照顧</th><th>延長照顧</th><th>午餐</th><th>補助</th>
+                  <th>家長聯絡</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="registrationRows">
+                <tr><td colspan="10">載入中</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="pagination" aria-label="名冊分頁">
+            <span id="pageInfo" aria-live="polite"></span>
+            <div>
+              <button class="ghost-link" id="prevPage" type="button">上一頁</button>
+              <button class="ghost-link" id="nextPage" type="button">下一頁</button>
+            </div>
+          </nav>
+        </div>
       </section>
     </main>
 
@@ -278,6 +305,6 @@
       </section>
     </div>
 
-    <script type="module" src="admin.js?v=20261208-3"></script>
+    <script type="module" src="admin.js?v=20261208-5"></script>
   </body>
 </html>
