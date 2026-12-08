@@ -7,7 +7,7 @@ import { setBrochureLink } from "./brochure.js?v=20261208-3";
 
 const form = document.querySelector("#registrationForm");
 const pageTitle = document.querySelector("#page-title");
-const defaultPageTitle = pageTitle.textContent;
+const defaultPageTitle = document.title;
 const gradePlaceholder = document.querySelector("#gradePlaceholder");
 const gradePanels = [...document.querySelectorAll(".grade-panel")];
 const summaryContent = document.querySelector("#summaryContent");
@@ -643,12 +643,18 @@ lookupForm.addEventListener("submit", async (event) => {
 });
 
 async function loadSettings() {
+  let title = defaultPageTitle;
   try {
     appSettings = await loadRemoteSettings();
+    const semesterNumber = appSettings.semester === "下學期" ? 2 : 1;
+    title = String(appSettings.pageTitle || "").trim()
+      || `${appSettings.schoolYear} 學年度第 ${semesterNumber} 學期課後照顧班報名`;
   } catch (error) {
     brochureNote.textContent = error.message;
   } finally {
-    pageTitle.textContent = String(appSettings.pageTitle || "").trim() || defaultPageTitle;
+    pageTitle.textContent = title;
+    document.title = title;
+    pageTitle.hidden = false;
     await updateBrochure(appSettings);
     updateRegistrationAvailability();
     updateGradePanel();
